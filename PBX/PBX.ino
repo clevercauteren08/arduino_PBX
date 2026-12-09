@@ -1,3 +1,4 @@
+
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
 
@@ -163,6 +164,7 @@ bool sitTonePlaying = false;
 // --------------------------------------------------
 
 String serialBuffer = "";
+String loraBuffer = "";      // NIEUW: LoRa ontvangstbuffer
 
 
 // --------------------------------------------------
@@ -189,6 +191,11 @@ void setup() {
   noTone(speakerPin);
 
   Serial.begin(9600);
+
+  // NIEUW: LoRa starten op Serial1
+  // Arduino Mega RX1 = pin 19
+  // Alleen ontvangen, niets verzenden.
+  Serial1.begin(9600);
 
   // LCD starten
   lcd.init();
@@ -567,7 +574,15 @@ void processSerialNumber(String number) {
 }
 
 
+// --------------------------------------------------
+// USB SERIAL + LORA SERIAL1 ONTVANGST
+// --------------------------------------------------
+
 void updateSerial() {
+
+  // --------------------------------
+  // USB SERIAL MONITOR
+  // --------------------------------
 
   while (Serial.available()) {
 
@@ -586,6 +601,56 @@ void updateSerial() {
     else {
 
       serialBuffer += c;
+    }
+  }
+
+
+  // --------------------------------
+  // LORA SERIAL1 - ALLEEN ONTVANGEN
+  // --------------------------------
+
+  while (Serial1.available()) {
+
+    char c = Serial1.read();
+
+    if (c == '\n' || c == '\r') {
+
+      if (loraBuffer.length() > 0) {
+
+        Serial.print("LORA RAW: ");
+Serial.println(loraBuffer);
+
+String payload = loraBuffer;
+
+// Zoek :
+int colonPos = payload.indexOf(':');
+
+if (colonPos >= 0) {
+  payload = payload.substring(colonPos + 1);
+}
+
+// Zoek " rssi:"
+int rssiPos = payload.indexOf(" rssi:");
+
+if (rssiPos >= 0) {
+  payload = payload.substring(0, rssiPos);
+}
+
+payload.trim();
+
+Serial.print("PAYLOAD: ");
+Serial.println(payload);
+
+processSerialNumber(payload);
+
+        loraBuffer = "";
+      }
+    }
+
+    else {
+
+      loraBuffer += c;
+      Serial.println(c);
     }
   }
 }
